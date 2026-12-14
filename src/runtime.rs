@@ -47,7 +47,6 @@ pub struct Executor {
     //                     vvvvv this is the ID of the span when the call happens so i can trace back in error reporting
     call_stack: Vec<(Addr, usize)>,
 
-    strings_intern_pool: HashMap<String, Id>,
     array_stack: Vec<usize>,
     //               ^---- The length of the data stack at the point of BeginArray,
     //                     so i can subtract and get the len of the array and get all the items
@@ -81,7 +80,6 @@ impl Executor {
             span: 0,
             spans: spans,
             stack: Vec::new(),
-            strings_intern_pool: HashMap::new(),
             array_stack: Vec::new(),
             objects: Vec::new(),
             datas: Vec::new(),
@@ -1324,16 +1322,9 @@ impl Executor {
                     self.span = *span;
                 }
                 Instr::PushString(value) => {
-                    // Create a new string and push it onto the stack
-                    if let Some(id) = self.strings_intern_pool.get(value) {
-                        self.stack.push(Value::String(*id));
-                    } else {
-                        let value = value.clone();
-                        let id = self.objects.len();
-                        let s = self.make_string(value.as_bytes().to_vec());
-                        self.strings_intern_pool.insert(value, id);
-                        self.stack.push(s);
-                    }
+                    // Always create a new string, because `!` can modify it
+                    let s = self.make_string(value.as_bytes().to_vec());
+                    self.stack.push(s);
                 }
                 Instr::ExecBuiltin(builtin) => {
                     self.run_builtin(*builtin)?;
